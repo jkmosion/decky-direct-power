@@ -17,7 +17,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "direct-power"
-FILES = ("plugin.json", "main.py", "package.json", "install.sh", "uninstall.sh", "README.md", "LICENSE")
+FILES = (
+    "plugin.json",
+    "main.py",
+    "package.json",
+    "install.sh",
+    "uninstall.sh",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE",
+)
 DIRS = ("dist", "system", "assets")
 # Source maps and OS junk do not belong in a release asset.
 EXCLUDED_SUFFIXES = (".map",)
