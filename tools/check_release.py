@@ -11,7 +11,7 @@ Two modes:
     python tools/check_release.py --local release/direct-power-v1.0.0.zip [directory] [expected-version]
 
 Examples:
-    python tools/check_release.py JKCountry/decky-direct-power direct-power-v*.zip direct-power 1.0.0
+    python tools/check_release.py jkmosion/decky-direct-power direct-power-v*.zip direct-power 1.0.0
     python tools/check_release.py --local release/direct-power-v1.0.0.zip direct-power 1.0.0
 
 Exit code 0 only when every check passes.
