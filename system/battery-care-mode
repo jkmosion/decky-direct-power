@@ -1,6 +1,6 @@
 #!/bin/bash
 # 电池养护命令行：battery-care-mode [auto|limit|care|full|threshold N|status]
-DIR=/var/lib/battery-care
+DIR=/var/lib/direct-power/state
 B=/sys/class/power_supply/battery
 
 show_status() {
@@ -41,6 +41,6 @@ case "$1" in
     ;;
 esac
 
-/var/lib/battery-care/battery-care
+/var/lib/direct-power/bin/battery-care
 echo
 show_status

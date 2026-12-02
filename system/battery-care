@@ -13,7 +13,7 @@
 # clamped here first and a clamped write is logged only when the result changes.
 set -u
 
-STATE_DIR=/var/lib/battery-care
+STATE_DIR=/var/lib/direct-power/state
 MODE_FILE="$STATE_DIR/mode"
 THR_FILE="$STATE_DIR/threshold"
 LAST_FILE="$STATE_DIR/last-eff"

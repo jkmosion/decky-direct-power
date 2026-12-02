@@ -33,8 +33,8 @@ USB-C input instead of cycling the battery.
 The plugin itself never writes sysfs. It only records two files:
 
 ```
-/var/lib/battery-care/mode        auto | limit | full
-/var/lib/battery-care/threshold   55 | 70 | 80
+/var/lib/direct-power/state/mode        auto | limit | full
+/var/lib/direct-power/state/threshold   55 | 70 | 80
 ```
 
 A `battery-care.service` + 5 s timer + udev rule (installed by the plugin on
@@ -52,7 +52,7 @@ lower bound and 40 % is not offered.
 ## How the flip part works
 
 The panel cannot reach the root-only Armada control daemon
-(`/run/armada/control.sock`), so the switch writes `/var/lib/battery-care/flip-request`
+(`/run/armada/control.sock`), so the switch writes `/var/lib/direct-power/state/flip-request`
 and `direct-power-flip.path` runs `direct-power-flip` as root. That helper writes
 `/etc/armada/display-orientation.conf` (the same file *Freedom Control → 覆盖游戏模式
 显示方向* uses), asks the daemon to restart the game session, and leaves
@@ -61,24 +61,26 @@ gamescope starts, the restart is part of the flip.
 
 ## Install
 
-Decky loads plugins **without root**, so the panel can only write two state
-files under `/var/lib/battery-care` and read sysfs. The system half (the 5 s
-window unit, the udev rule and the flip helper) has to be installed once:
+The plugin declares `"flags": ["root"]`, so Decky starts it as root and the
+system half (5 s window unit, udev rule, flip helper) installs itself on the
+first load. Root executables live in `/var/lib/direct-power/bin` (root-owned); only `mode`,
+`threshold` and the flip request/result live in the group-writable `/var/lib/direct-power/state`.
+If your loader still runs it unprivileged, install once by hand:
 
 ```bash
 sudo bash install.sh      # installs units + fixups, keeps existing settings
 sudo systemctl restart plugin_loader.service
 ```
 
-`install.sh` is idempotent and re-runnable after plugin updates. If you skip it
-the panel still renders live telemetry and remembers your settings, but the
-charge window will not follow until the units exist (the plugin logs a hint
-saying exactly this).
+`install.sh` is idempotent and re-runnable after plugin updates; it migrates
+settings from the old `/var/lib/battery-care` layout. Without the units the panel still
+renders telemetry and remembers settings, but the charge window will not
+follow (the plugin logs a hint saying exactly this).
 
 ### Flip
 
 The panel cannot talk to `/run/armada/control.sock` (root-only), so flipping
-writes `/var/lib/battery-care/flip-request` and `direct-power-flip.path` runs
+writes `/var/lib/direct-power/state/flip-request` and `direct-power-flip.path` runs
 `direct-power-flip` as root: it writes `/etc/armada/display-orientation.conf`,
 restarts the game session and leaves the result for the panel to read.
 

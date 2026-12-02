@@ -1,6 +1,6 @@
 {
   "name": "decky-direct-power",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Battery Care + screen flip for ArmadaOS: a charge window applied while gaming, with power telemetry and a 180-degree display flip",
   "type": "module",
   "scripts": {

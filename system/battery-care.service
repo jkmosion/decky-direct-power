@@ -1,11 +1,11 @@
 [Unit]
 Description=Battery care: clip charging at 80% (or full when mode=full)
-Documentation=file:///var/lib/battery-care/README.md
+Documentation=file:///var/lib/direct-power/bin/README.md
 # 不加 RemainAfterExit：定时器靠 OnUnitActiveSec 排下一次，oneshot 运行完必须回到 inactive
 
 [Service]
 Type=oneshot
-ExecStart=/var/lib/battery-care/battery-care
+ExecStart=/var/lib/direct-power/bin/battery-care
 Nice=5
 # 插件切换 + udev 触发可能连着来，别让 start-limit 把正常请求挡掉
 StartLimitIntervalSec=0

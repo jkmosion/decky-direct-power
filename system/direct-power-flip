@@ -1,15 +1,15 @@
 #!/bin/bash
 # Root-side half of the 180° flip.
 #
-# Decky loads plugins as an unprivileged user, so the panel cannot touch
-# /etc/armada or /run/armada/control.sock itself. It drops a request file and
-# this unit (triggered by direct-power-flip.path) performs it as root:
+# The panel never talks to the root-only control daemon itself. It drops a
+# request file and this unit (triggered by direct-power-flip.path) performs
+# the flip as root:
 #
-#   /var/lib/battery-care/flip-request   "flip" | "unflip"
-#   /var/lib/battery-care/flip-result    "ok:<orientation>" | "err:<message>"
+#   /var/lib/direct-power/state/flip-request   "flip" | "unflip"
+#   /var/lib/direct-power/state/flip-result    "ok:<orientation>" | "err:<message>"
 set -eu
 
-STATE=/var/lib/battery-care
+STATE=/var/lib/direct-power/state
 CONFIG=/etc/armada/display-orientation.conf
 REQUEST=$STATE/flip-request
 RESULT=$STATE/flip-result

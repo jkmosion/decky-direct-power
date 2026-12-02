@@ -4,7 +4,7 @@
 Merges two formerly separate plugins:
 
 * Battery Care: the backend only writes two small files under
-  /var/lib/battery-care. All sysfs writes happen in ``battery-care`` (a bash
+  /var/lib/direct-power/state. All sysfs writes happen in ``battery-care`` (a bash
   script) run by ``battery-care.service``; a 5 s timer and a udev rule keep it
   applied without this plugin being involved.
 
@@ -24,13 +24,15 @@ import subprocess
 import time
 from pathlib import Path
 
-STATE_DIR = "/var/lib/battery-care"
+BASE_DIR = "/var/lib/direct-power"
+BIN_DIR = BASE_DIR + "/bin"
+STATE_DIR = BASE_DIR + "/state"
 MODE_FILE = STATE_DIR + "/mode"
 THR_FILE = STATE_DIR + "/threshold"
 SERVICE = "battery-care.service"
 TIMER = "battery-care.timer"
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 POWER_SUPPLY = "/sys/class/power_supply"
 
@@ -60,9 +62,9 @@ MODE_LABELS = {
 
 # (packaged source, absolute target, mode)
 SYSTEM_FILES = (
-    ("system/battery-care", STATE_DIR + "/battery-care", 0o755),
-    ("system/battery-care-mode", STATE_DIR + "/battery-care-mode", 0o755),
-    ("system/direct-power-flip", STATE_DIR + "/direct-power-flip", 0o755),
+    ("system/battery-care", BIN_DIR + "/battery-care", 0o755),
+    ("system/battery-care-mode", BIN_DIR + "/battery-care-mode", 0o755),
+    ("system/direct-power-flip", BIN_DIR + "/direct-power-flip", 0o755),
     ("system/battery-care.service", "/etc/systemd/system/" + SERVICE, 0o644),
     ("system/battery-care.timer", "/etc/systemd/system/" + TIMER, 0o644),
     ("system/direct-power-flip.service", "/etc/systemd/system/direct-power-flip.service", 0o644),
@@ -175,11 +177,13 @@ def _supply(i_bat_ua, online):
 def _install_system_files():
     """Copy the packaged units into place. Idempotent; only rewrites on change.
 
-    Decky may load a plugin without root privileges (the loader keeps the
-    plugin's own files writable but /etc and /var/lib are not). In that case
-    the system side has to be installed once with ``sudo bash install.sh``;
-    everything the panel needs at runtime (state files, sysfs reads) still
-    works, so this is a warning, not an error.
+    The plugin declares ``flags: ["root"]``, so Decky starts it as root and the
+    system half installs itself on the first load after an image update. Root
+    executables go to ``/var/lib/direct-power/bin`` (root-owned, not writable by
+    the plugin group); only the small state files sit in the group-writable
+    ``state`` directory. If a loader still runs the plugin unprivileged this is
+    a warning: the panel keeps working, and ``sudo bash install.sh`` installs
+    the same files once.
     """
     if os.geteuid() != 0:
         logger.info(
@@ -187,6 +191,13 @@ def _install_system_files():
             "run `sudo bash install.sh` once if charging does not follow the panel"
         )
         return
+    try:
+        os.makedirs(STATE_DIR, mode=0o2775, exist_ok=True)
+        os.chmod(STATE_DIR, 0o2775)
+        os.chown(STATE_DIR, 0, os.stat("/var/home/armada").st_gid)
+    except OSError as exc:
+        logger.info("state directory %s left as-is: %s", STATE_DIR, exc)
+
     changed = []
     for src, dst, mode in SYSTEM_FILES:
         src_path = os.path.join(PLUGIN_DIR, src)
@@ -221,7 +232,7 @@ def _install_system_files():
         _run(["systemctl", "daemon-reload"])
     if any(p.startswith("/etc/udev/") for p in changed):
         _run(["udevadm", "control", "--reload"])
-    if any(p.startswith("/var/lib/battery-care") for p in changed):
+    if any(p.startswith(BASE_DIR) for p in changed):
         _run(["chmod", "755", STATE_DIR])
 
     _run(["systemctl", "enable", "--now", TIMER])

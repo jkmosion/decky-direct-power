@@ -27,8 +27,8 @@
 插件本身从不写 sysfs，只记录两个文件：
 
 ```
-/var/lib/battery-care/mode        auto | limit | full
-/var/lib/battery-care/threshold   55 | 70 | 80
+/var/lib/direct-power/state/mode        auto | limit | full
+/var/lib/direct-power/state/threshold   55 | 70 | 80
 ```
 
 由 `battery-care.service` + 5 秒定时器 + udev 规则应用（插件加载时安装，`install.sh` 也会装）：
@@ -41,22 +41,22 @@
 
 ## 翻转部分怎么工作
 
-面板够不到 root 专属的 Armada 控制守护进程（`/run/armada/control.sock`），所以开关只写 `/var/lib/battery-care/flip-request`，由 `direct-power-flip.path` 以 root 运行 `direct-power-flip`。该助手写 `/etc/armada/display-orientation.conf`（与 *Freedom Control → 覆盖游戏模式显示方向* 用的是同一个文件），请守护进程重启游戏会话，并把结果留在 `flip-result` 里给面板读。因为方向只在 gamescope 启动时读取，所以重启游戏会话是翻转的一部分。
+面板够不到 root 专属的 Armada 控制守护进程（`/run/armada/control.sock`），所以开关只写 `/var/lib/direct-power/state/flip-request`，由 `direct-power-flip.path` 以 root 运行 `direct-power-flip`。该助手写 `/etc/armada/display-orientation.conf`（与 *Freedom Control → 覆盖游戏模式显示方向* 用的是同一个文件），请守护进程重启游戏会话，并把结果留在 `flip-result` 里给面板读。因为方向只在 gamescope 启动时读取，所以重启游戏会话是翻转的一部分。
 
 ## 安装
 
-Decky 以**非 root** 加载插件，因此面板只能写 `/var/lib/battery-care` 下的两个状态文件并读取 sysfs。系统侧（5 秒窗口单元、udev 规则、翻转助手）需要装一次：
+插件声明了 `"flags": ["root"]`，Decky 会以 root 启动它，系统侧（5 秒窗口单元、udev 规则、翻转助手）在首次加载时自动装好。可执行文件放在 `/var/lib/direct-power/bin`（root 拥有），面板只写 `/var/lib/direct-power/state` 下的 `mode`、`threshold` 与翻转请求/结果。如果你的 loader 仍以非 root 运行，手动装一次：
 
 ```bash
 sudo bash install.sh      # 安装单元与修补，保留原有设置
 sudo systemctl restart plugin_loader.service
 ```
 
-`install.sh` 幂等，插件更新后可以再次执行。跳过它时面板仍能显示实时数据、记住设置，但充电窗口不会跟随，直到相关单元存在（插件会打一条提示说明这一点）。
+`install.sh` 幂等，插件更新后可以再次执行，并会从旧的 `/var/lib/battery-care` 布局迁移设置。没有这些单元时，面板仍能显示实时数据、记住设置，但充电窗口不会跟随（插件会打一条提示说明这一点）。
 
 ### 翻转
 
-面板无法直接访问 `/run/armada/control.sock`（root 专属），所以翻转只写 `/var/lib/battery-care/flip-request`，由 `direct-power-flip.path` 以 root 运行 `direct-power-flip`：写 `/etc/armada/display-orientation.conf`、重启游戏会话，并把结果留给面板读取。
+面板无法直接访问 `/run/armada/control.sock`（root 专属），所以翻转只写 `/var/lib/direct-power/state/flip-request`，由 `direct-power-flip.path` 以 root 运行 `direct-power-flip`：写 `/etc/armada/display-orientation.conf`、重启游戏会话，并把结果留给面板读取。
 
 ## 构建
 

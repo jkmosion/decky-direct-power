@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.1 — 2026-12-02
+
+Security and packaging fix for the bundled image.
+
+- Declare `"flags": ["root"]` (Decky only honours the exact `root` string), so the
+  system half installs itself on the first load after an image update instead of
+  waiting for a manual `install.sh`.
+- Split the runtime layout: root-run executables live in `/var/lib/direct-power/bin`
+  (root-owned), while `mode`, `threshold` and the flip request/result live in the
+  group-writable `/var/lib/direct-power/state`. Previously the executables sat in a
+  group-writable directory, so that group could replace a root-run script.
+- `install.sh` migrates settings from the old `/var/lib/battery-care` layout.
+
 ## 1.0.0 — 2026-12-02
 
 First release: merges the former `battery-care` and `decky-flip` plugins.

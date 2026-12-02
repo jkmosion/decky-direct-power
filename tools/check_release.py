@@ -126,8 +126,9 @@ def check_archive(data: bytes, directory: str, expected_version: str | None) -> 
         return fail("plugin.json is missing %s" % ", ".join(missing))
     if manifest.get("name") != "Direct Power":
         return fail("plugin.json name is %r, expected 'Direct Power'" % manifest.get("name"))
-    if "_root" not in (manifest.get("flags") or []):
-        print("  note: flags lacks _root; this plugin installs system units via install.sh")
+    flags = manifest.get("flags") or []
+    if "root" not in flags:
+        print("  note: flags lacks root; the panel runs unprivileged and needs sudo bash install.sh once")
 
     image = ((manifest.get("publish") or {}).get("image") or "").strip()
     if image and "YOUR_GITHUB_USER" in image:

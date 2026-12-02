@@ -2,7 +2,7 @@
 Description=Watch for Direct Power flip requests
 
 [Path]
-PathExists=/var/lib/battery-care/flip-request
+PathExists=/var/lib/direct-power/state/flip-request
 Unit=direct-power-flip.service
 
 [Install]

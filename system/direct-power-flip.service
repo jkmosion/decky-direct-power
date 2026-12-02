@@ -4,7 +4,7 @@ Description=Direct Power flip (root side)
 
 [Service]
 Type=oneshot
-ExecStart=/var/lib/battery-care/direct-power-flip
+ExecStart=/var/lib/direct-power/bin/direct-power-flip
 # The panel polls flip-result; keep the unit from being considered failed if
 # the request was already consumed by a previous run.
 RemainAfterExit=no
