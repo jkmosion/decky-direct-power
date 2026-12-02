@@ -24,7 +24,6 @@ FILES = (
     "install.sh",
     "uninstall.sh",
     "README.md",
-    "README.zh-CN.md",
     "LICENSE",
 )
 DIRS = ("dist", "system", "assets")
