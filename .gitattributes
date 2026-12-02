@@ -1,0 +1,4 @@
+# Keep shell scripts and system files LF so they run on the tablet
+* text=auto eol=lf
+*.png binary
+

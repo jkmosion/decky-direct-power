@@ -1,0 +1,11 @@
+// 允许 armada 用户无需交互认证地重启电池养护的 apply 单元
+// 只放行 battery-care.service 一个 unit，别的 systemd 操作仍需要认证
+polkit.addRule(function (action, subject) {
+    if (
+        action.id === "org.freedesktop.systemd1.manage-units" &&
+        subject.user === "armada" &&
+        action.lookup("unit") === "battery-care.service"
+    ) {
+        return polkit.Result.YES;
+    }
+});

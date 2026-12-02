@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for Direct Power flip requests
+
+[Path]
+PathExists=/var/lib/battery-care/flip-request
+Unit=direct-power-flip.service
+
+[Install]
+WantedBy=paths.target

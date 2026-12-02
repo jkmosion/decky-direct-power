@@ -1,0 +1,10 @@
+[Unit]
+Description=Direct Power flip (root side)
+# Triggered by direct-power-flip.path when the panel drops a request file.
+
+[Service]
+Type=oneshot
+ExecStart=/var/lib/battery-care/direct-power-flip
+# The panel polls flip-result; keep the unit from being considered failed if
+# the request was already consumed by a previous run.
+RemainAfterExit=no

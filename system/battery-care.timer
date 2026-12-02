@@ -1,0 +1,11 @@
+[Unit]
+Description=Re-apply battery care threshold every 5s (mode file and game state may change without privileges)
+
+[Timer]
+OnBootSec=5s
+OnUnitActiveSec=5s
+AccuracySec=1s
+Unit=battery-care.service
+
+[Install]
+WantedBy=timers.target

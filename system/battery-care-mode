@@ -1,0 +1,46 @@
+#!/bin/bash
+# 电池养护命令行：battery-care-mode [auto|limit|care|full|threshold N|status]
+DIR=/var/lib/battery-care
+B=/sys/class/power_supply/battery
+
+show_status() {
+  mode=$(cat "$DIR/mode" 2>/dev/null || echo auto)
+  thr=$(cat "$DIR/threshold" 2>/dev/null || echo 80)
+  end=$(cat "$B/charge_control_end_threshold")
+  start=$(cat "$B/charge_control_start_threshold")
+  cap=$(cat "$B/capacity")
+  st=$(cat "$B/status")
+  temp=$(awk '{printf "%.1f", $1/10}' "$B/temp")
+  fl=$((thr - 10)); [ "$fl" -lt 50 ] && fl=50; echo "mode      : $mode    threshold: $thr% (复充 ${fl}%)"
+  echo "取值      : end=$end% start=$start%  充电区间 $start%..$end%"
+  echo "当前      : ${cap}%  status=$st  temp=${temp}C"
+}
+
+case "$1" in
+  auto|limit|care|full)
+    m=$1; [ "$m" = care ] && m=limit
+    echo "$m" > "$DIR/mode"
+    ;;
+  threshold)
+    case "$2" in
+      55|70|80) echo "$2" > "$DIR/threshold" ;;
+      *) echo "阈值只能是 55 / 70 / 80（EC 下限 55%，40% 不支持）" >&2; exit 1 ;;
+    esac
+    ;;
+  status)
+    show_status
+    exit 0
+    ;;
+  "")
+    show_status
+    exit 0
+    ;;
+  *)
+    echo "用法: battery-care-mode [auto|limit|care|full|threshold 55|70|80|status]" >&2
+    exit 1
+    ;;
+esac
+
+/var/lib/battery-care/battery-care
+echo
+show_status

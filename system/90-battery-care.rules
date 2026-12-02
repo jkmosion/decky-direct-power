@@ -1,0 +1,3 @@
+# 插拔充电器 / 电量变化后立刻重新套用充电上限
+# 直接跑脚本（幂等、毫秒级），不经过 systemd，避免频繁 restart 撞 start-limit
+ACTION=="change", SUBSYSTEM=="power_supply", RUN+="/var/lib/battery-care/battery-care"

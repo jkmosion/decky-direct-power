@@ -1,0 +1,11 @@
+[Unit]
+Description=Sample the USB-C power contract every 10s
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=10s
+AccuracySec=1s
+Unit=power-audit.service
+
+[Install]
+WantedBy=timers.target

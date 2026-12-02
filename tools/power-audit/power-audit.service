@@ -1,0 +1,6 @@
+[Unit]
+Description=USB-C power contract audit (battery care)
+
+[Service]
+Type=oneshot
+ExecStart=/var/lib/battery-care/power-audit

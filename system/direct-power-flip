@@ -1,0 +1,58 @@
+#!/bin/bash
+# Root-side half of the 180° flip.
+#
+# Decky loads plugins as an unprivileged user, so the panel cannot touch
+# /etc/armada or /run/armada/control.sock itself. It drops a request file and
+# this unit (triggered by direct-power-flip.path) performs it as root:
+#
+#   /var/lib/battery-care/flip-request   "flip" | "unflip"
+#   /var/lib/battery-care/flip-result    "ok:<orientation>" | "err:<message>"
+set -eu
+
+STATE=/var/lib/battery-care
+CONFIG=/etc/armada/display-orientation.conf
+REQUEST=$STATE/flip-request
+RESULT=$STATE/flip-result
+SOCKET=/run/armada/control.sock
+
+FLIPPED=left
+UPRIGHT=right
+
+fail() {
+    printf 'err:%s\n' "$1" > "$RESULT"
+    chmod 644 "$RESULT" 2>/dev/null || true
+    rm -f "$REQUEST"
+    echo "$1" >&2
+    exit 1
+}
+
+[ -f "$REQUEST" ] || exit 0
+action=$(tr -d '[:space:]' < "$REQUEST")
+case "$action" in
+    flip)   target=$FLIPPED ;;
+    unflip) target=$UPRIGHT ;;
+    *)      fail "unknown request: $action" ;;
+esac
+
+install -d -m 755 /etc/armada 2>/dev/null || true
+printf 'orientation=%s\n' "$target" > "$CONFIG"
+chmod 644 "$CONFIG" 2>/dev/null || true
+rm -f "$REQUEST"
+
+# Orientation is only read when gamescope starts, so restart the session.
+if [ -S "$SOCKET" ]; then
+    /usr/bin/python3 - "$SOCKET" <<'PY' || true
+import json, socket, sys
+try:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.settimeout(20)
+        s.connect(sys.argv[1])
+        s.sendall(json.dumps({"action": "restart_game_mode"}).encode() + b"\n")
+        print(s.recv(4096))
+except Exception as exc:  # noqa: BLE001 - best effort, config is already written
+    print("restart_game_mode failed:", exc, file=sys.stderr)
+PY
+fi
+
+printf 'ok:%s\n' "$target" > "$RESULT"
+chmod 644 "$RESULT" 2>/dev/null || true

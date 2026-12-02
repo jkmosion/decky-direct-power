@@ -1,0 +1,140 @@
+#!/bin/bash
+# battery-care — keep the battery inside a charge window, or charge it fully.
+#
+# mode  file : auto | limit | full          (default auto)
+# thr   file : 55 | 60 | 80                 (default 80)  charge window upper bound
+#
+# auto  : while a Steam game runs -> limit at thr (floor thr-10), else 100/95
+# limit : always limit at thr / thr-10
+# full  : always 100 / 95
+#
+# The EC/driver on this device refuses to go below END_MIN/START_MIN and clamps
+# silently (measured 2026-12-01: end 54 -> 55, start 45 -> 50), so requests are
+# clamped here first and a clamped write is logged only when the result changes.
+set -u
+
+STATE_DIR=/var/lib/battery-care
+MODE_FILE="$STATE_DIR/mode"
+THR_FILE="$STATE_DIR/threshold"
+LAST_FILE="$STATE_DIR/last-eff"
+INGAME_FILE="$STATE_DIR/last-ingame"
+TAG=battery-care
+
+# 不写死节点名：不同机型/内核给电池节点的名字不一样
+find_battery() {
+    local d t
+    for d in /sys/class/power_supply/*; do
+        t=$(cat "$d/type" 2>/dev/null) || t=""
+        if [ "$t" = "Battery" ]; then
+            echo "$d"
+            return 0
+        fi
+    done
+    echo /sys/class/power_supply/battery
+}
+BAT=$(find_battery)
+GAME_HINT=""
+
+log() { logger -t "$TAG" -- "$*"; }
+
+# --- game detection -----------------------------------------------------------
+# Runs as root, so /proc/<pid>/exe and /proc/<pid>/cmdline are readable.
+# Steam's game processes may live inside a pressure-vessel/proton container where
+# the exe path is no longer under steamapps/common, so several signals are used.
+game_running() {
+    local p pid exe cmd
+    for p in /proc/[0-9]*; do
+        pid=${p#/proc/}
+        exe=$(readlink "$p/exe" 2>/dev/null) || exe=""
+        case "$exe" in
+            */steamapps/common/*) GAME_HINT="exe:$pid"; return 0 ;;
+        esac
+        cmd=$(cat "$p/cmdline" 2>/dev/null | tr '\0' ' ') || cmd=""
+        case "$cmd" in
+            *"AppId="*)        GAME_HINT="appid:$pid"; return 0 ;;
+            */steamapps/common/*) GAME_HINT="cmdline:$pid"; return 0 ;;
+        esac
+        if grep -qa "STEAM_COMPAT_APP_ID=[1-9]" "$p/environ" 2>/dev/null; then
+            GAME_HINT="compat:$pid"
+            return 0
+        fi
+    done
+    return 1
+}
+
+mode=$(tr -d '[:space:]' < "$MODE_FILE" 2>/dev/null)
+[ -n "$mode" ] || mode=auto
+case "$mode" in
+    care) mode=limit ;;   # old name for the same policy
+    auto|limit|full) ;;
+    *) log "unknown mode '$mode', falling back to auto"; mode=auto ;;
+esac
+
+thr=$(tr -d '[:space:]' < "$THR_FILE" 2>/dev/null)
+case "$thr" in
+    40|55|60|70|80|100) ;;
+    *) thr=80 ;;
+esac
+# firmware floor for end_threshold; 40 is kept only as a legacy alias
+END_MIN=55
+START_MIN=50
+[ "$thr" -lt "$END_MIN" ] && thr=$END_MIN
+floor=$((thr - 10))
+[ "$floor" -lt "$START_MIN" ] && floor=$START_MIN
+
+if [ "$mode" = auto ]; then
+    if game_running; then
+        date +%s > "$INGAME_FILE" 2>/dev/null
+        ingame=1
+    else
+        last=$(cat "$INGAME_FILE" 2>/dev/null || echo 0)
+        # 30s grace: containers may briefly hide the game process while loading
+        if [ $(( $(date +%s) - ${last:-0} )) -lt 30 ]; then
+            ingame=1
+            GAME_HINT="grace"
+        else
+            ingame=0
+        fi
+    fi
+    if [ "$ingame" = 1 ]; then eff=limit; else eff=full; fi
+else
+    ingame=0
+    game_running && ingame=1
+    eff=$mode
+fi
+
+case "$eff" in
+    limit) end=$thr; start=$floor ;;
+    full)  end=100;  start=95 ;;
+esac
+# clamp to what the EC actually accepts
+[ "$end" -lt "$END_MIN" ] && end=$END_MIN
+[ "$start" -lt "$START_MIN" ] && start=$START_MIN
+[ "$start" -ge "$end" ] && start=$((end - 5))
+
+cur_end=$(cat "$BAT/charge_control_end_threshold" 2>/dev/null)
+cur_start=$(cat "$BAT/charge_control_start_threshold" 2>/dev/null)
+
+want="$mode/$eff/$ingame/$thr/want$end-$start"
+have="$mode/$eff/$ingame/$thr/now$cur_end-$cur_start"
+prev=$(cat "$LAST_FILE" 2>/dev/null)
+
+if [ "$cur_end" = "$end" ] && [ "$cur_start" = "$start" ]; then
+    if [ "$prev" != "$have" ]; then
+        echo "$have" > "$LAST_FILE"
+        log "hold mode=$mode eff=$eff ingame=$ingame hint=${GAME_HINT:-none} thr=$thr end=$end start=$start"
+    fi
+    exit 0
+fi
+
+printf '%s\n' "$end"   > "$BAT/charge_control_end_threshold" 2>/dev/null
+printf '%s\n' "$start" > "$BAT/charge_control_start_threshold" 2>/dev/null
+n_end=$(cat "$BAT/charge_control_end_threshold" 2>/dev/null)
+n_start=$(cat "$BAT/charge_control_start_threshold" 2>/dev/null)
+echo "$mode/$eff/$ingame/$thr/now$n_end-$n_start" > "$LAST_FILE" 2>/dev/null
+
+if [ "$n_end" = "$end" ] && [ "$n_start" = "$start" ]; then
+    log "applied mode=$mode eff=$eff ingame=$ingame hint=${GAME_HINT:-none} thr=$thr end=$end start=$start ($cur_end->$end, $cur_start->$start)"
+elif [ "$prev" != "$want/now$n_end-$n_start" ]; then
+    log "clamped by firmware mode=$mode eff=$eff thr=$thr asked=$end/$start got=$n_end/$n_start"
+fi

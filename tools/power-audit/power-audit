@@ -1,0 +1,28 @@
+#!/bin/bash
+# Logs the USB-C power contract + battery current whenever anything changes.
+# Runs from power-audit.timer every 10s as root. Read with:
+#   tail -n 40 /var/lib/battery-care/power-audit.log
+LOG=/var/lib/battery-care/power-audit.log
+B=/sys/class/power_supply/battery
+U=/sys/class/power_supply/qcom-battmgr-usb
+UCSI=$(ls -d /sys/class/power_supply/ucsi-source-psy-* 2>/dev/null | head -n 1)
+
+rd() { cat "$1" 2>/dev/null; }
+
+body="usb_type=$(rd $U/usb_type) vbus=$(rd $U/voltage_now) iin=$(rd $U/current_now) ilim=$(rd $U/input_current_limit) online=$(rd $U/online) ucsi=$(rd $UCSI/usb_type) | cap=$(rd $B/capacity) st=$(rd $B/status) ibat=$(rd $B/current_now) vbat=$(rd $B/voltage_now) ichg=$(rd $B/constant_charge_current) temp=$(rd $B/temp) end=$(rd $B/charge_control_end_threshold) start=$(rd $B/charge_control_start_threshold)"
+
+stamp=$(date '+%m-%d %H:%M:%S')
+last=$(tail -n 1 "$LOG" 2>/dev/null | cut -d' ' -f3-)
+if [ "$body" != "$last" ]; then
+    printf '%s %s\n' "$stamp" "$body" >> "$LOG"
+fi
+
+lines=$(wc -l < "$LOG" 2>/dev/null || echo 0)
+if [ "${lines:-0}" -gt 3000 ]; then
+    tail -n 1500 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+fi
+
+if [ -f "$LOG" ]; then
+    chown armada:armada "$LOG" 2>/dev/null
+    chmod 644 "$LOG" 2>/dev/null
+fi
