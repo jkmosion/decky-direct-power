@@ -12,6 +12,9 @@ Security and packaging fix for the bundled image.
   group-writable `/var/lib/direct-power/state`. Previously the executables sat in a
   group-writable directory, so that group could replace a root-run script.
 - `install.sh` migrates settings from the old `/var/lib/battery-care` layout.
+- Seed `state/mode` (auto) and `state/threshold` (55) on first root load, so the
+  panel never shows an unset default; keep `state/` at `2775 root:<plugin group>`
+  instead of resetting it to `755` after install.
 
 ## 1.0.0 — 2026-12-02
 

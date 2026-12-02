@@ -199,6 +199,24 @@ def _install_system_files():
         logger.info("state directory %s left as-is: %s", STATE_DIR, exc)
 
     changed = []
+    try:
+        plugin_gid = os.stat("/var/home/armada").st_gid
+    except OSError:
+        plugin_gid = None
+    for name, value in (("mode", "auto"), ("threshold", str(THRESHOLDS[0]))):
+        path = os.path.join(STATE_DIR, name)
+        if os.path.exists(path):
+            continue
+        try:
+            with open(path, "w") as fh:
+                fh.write(value + "\n")
+            os.chmod(path, 0o664)
+            if plugin_gid is not None:
+                os.chown(path, 0, plugin_gid)
+            changed.append(path)
+        except OSError as exc:
+            logger.info("cannot seed %s: %s", path, exc)
+
     for src, dst, mode in SYSTEM_FILES:
         src_path = os.path.join(PLUGIN_DIR, src)
         try:
@@ -233,7 +251,7 @@ def _install_system_files():
     if any(p.startswith("/etc/udev/") for p in changed):
         _run(["udevadm", "control", "--reload"])
     if any(p.startswith(BASE_DIR) for p in changed):
-        _run(["chmod", "755", STATE_DIR])
+        _run(["chmod", "755", BIN_DIR])
 
     _run(["systemctl", "enable", "--now", TIMER])
     _run(["systemctl", "enable", "--now", "direct-power-flip.path"])
